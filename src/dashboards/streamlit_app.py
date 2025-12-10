@@ -11,6 +11,7 @@ from src.dashboards.forecasting_ui import render_forecasting_section
 from src.dashboards.volatility_ui import render_volatility_section
 from src.dashboards.alternative_data_ui import render_alt_data_section
 from src.dashboards.realtime_etl_ui import render_realtime_etl_section
+from src.dashboards.sentiment_ui import render_sentiment_section
 
 
 # Later you will import:
@@ -73,8 +74,7 @@ def main():
 
     elif section == "Sentiment-Driven Strategy (Reddit + SEC)":
         st.header("🧠 Sentiment-Driven Strategy")
-        st.write("Placeholder: sentiment scores + backtest results.")
-        # render_sentiment_section(symbol)
+        render_sentiment_section(symbol)
 
 
 if __name__ == "__main__":

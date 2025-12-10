@@ -1,7 +1,7 @@
 import pandas as pd
-from sqlalchemy import text
-
-from src.data_pipeline.database import get_engine
+from google.cloud import bigquery
+from src.data_pipeline.bigquery_client import query_to_dataframe
+from src.config import BIGQUERY_DATASET
 
 def load_recent_klines_from_db(
     symbol: str,
@@ -12,10 +12,8 @@ def load_recent_klines_from_db(
     Load recent OHLCV data from price_klines for a given symbol/interval.
     DEBUG VERSION: ignore time filter and just fetch the last 500 rows.
     """
-    engine = get_engine()
-
-    sql = text(
-        """
+    
+    query = f"""
         SELECT
             open_time,
             close_time,
@@ -28,23 +26,19 @@ def load_recent_klines_from_db(
             number_of_trades,
             taker_buy_base,
             taker_buy_quote
-        FROM price_klines
-        WHERE symbol = :symbol
-          AND interval = :interval
+        FROM `{BIGQUERY_DATASET}.price_klines`
+        WHERE symbol = @symbol
+          AND interval = @interval
         ORDER BY open_time DESC
-        LIMIT 500;
-        """
-    )
+        LIMIT 500
+    """
 
-    with engine.connect() as conn:
-        df = pd.read_sql(
-            sql,
-            conn,
-            params={
-                "symbol": symbol,
-                "interval": interval,
-            },
-        )
+    params = [
+        bigquery.ScalarQueryParameter("symbol", "STRING", symbol),
+        bigquery.ScalarQueryParameter("interval", "STRING", interval),
+    ]
+
+    df = query_to_dataframe(query, params=params)
 
     # sort oldest → newest for plotting
     df = df.sort_values("open_time").reset_index(drop=True)

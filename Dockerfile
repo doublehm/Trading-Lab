@@ -31,4 +31,4 @@ ENV PORT=8501
 
 # Run streamlit when the container launches
 # This can be overridden by the command in docker-compose or render.yaml
-CMD ["streamlit", "run", "src/dashboards/streamlit_app.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
+CMD streamlit run src/dashboards/streamlit_app.py --server.port=$PORT --server.address=0.0.0.0 --server.enableCORS=false --server.enableXsrfProtection=false --browser.gatherUsageStats=false

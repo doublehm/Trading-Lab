@@ -10,3 +10,4 @@ __pycache__
 data/
 notebooks/
 .idea/
+google-cloud-sdk/

@@ -2,8 +2,9 @@ pandas
 numpy
 requests
 yfinance
-SQLAlchemy
-psycopg2-binary
+google-cloud-bigquery
+pandas-gbq
+db-dtypes
 python-dotenv
 streamlit
 scikit-learn
@@ -15,3 +16,5 @@ pytrends
 nltk
 xgboost
 statsmodels
+praw
+beautifulsoup4

@@ -1,17 +1,19 @@
 from datetime import datetime
 import pandas as pd
-from sqlalchemy import text
 from src.data_pipeline.binance_client import get_klines, klines_to_df
-from src.data_pipeline.database import get_engine, init_klines_table, insert_klines
+from src.data_pipeline.database import init_klines_table, insert_klines
 from src.config import DEFAULT_SYMBOLS  # if you have this; otherwise hardcode list
 
 import time
 from src.data_pipeline.binance_client import get_order_book_df
+from src.data_pipeline.reddit_client import RedditClient
+from src.data_pipeline.sec_client import SECClient
+from src.analytics.sentiment import SentimentAnalyzer
 from src.data_pipeline.database import (
-    get_engine,
-    test_connection,
     init_order_book_table,
     insert_order_book_snapshot,
+    init_sentiment_table,
+    insert_sentiment_data
 )
 
 
@@ -43,8 +45,8 @@ def snapshot_order_book(symbol: str = "BTCUSDT", limit: int = 80) -> None:
     """
     Fetch one order book snapshot from Binance and store it in PostgreSQL.
     """
-    print("Testing DB connection...")
-    test_connection()
+    # print("Testing DB connection...")
+    # test_connection()
 
     print("Ensuring table exists...")
     init_order_book_table()
@@ -104,7 +106,7 @@ def snapshot_order_book_loop(symbol: str = "BTCUSDT", limit: int = 80, interval_
     """
     Take repeated snapshots every `interval_seconds` seconds.
     """
-    test_connection()
+    # test_connection()
     init_order_book_table()
 
     for i in range(cycles):
@@ -114,11 +116,57 @@ def snapshot_order_book_loop(symbol: str = "BTCUSDT", limit: int = 80, interval_
         time.sleep(interval_seconds)
 
 
+def run_sentiment_etl():
+    """
+    Fetch data from Reddit and SEC, analyze sentiment, and store in DB.
+    """
+    print("Starting Sentiment ETL...")
+    init_sentiment_table()
+    
+    analyzer = SentimentAnalyzer()
+    
+    # 1. Reddit
+    print("Fetching Reddit posts...")
+    reddit = RedditClient()
+    if reddit.reddit:
+        reddit_df = reddit.fetch_posts(limit=50)
+        if not reddit_df.empty:
+            print(f"Analyzing {len(reddit_df)} Reddit posts...")
+            reddit_df["sentiment_score"] = reddit_df["content"].apply(analyzer.analyze_text)
+            # Map subreddit to symbol (naive mapping)
+            reddit_df["source_id"] = reddit_df["id"]
+            reddit_df["symbol"] = None # Can be enhanced with entity extraction
+            insert_sentiment_data(reddit_df)
+    
+    # 2. SEC
+    print("Fetching SEC filings...")
+    sec = SECClient()
+    # Example CIKs: Apple, Tesla, Microsoft
+    ciks = {"AAPL": "320193", "TSLA": "1318605", "MSFT": "789019"}
+    
+    for symbol, cik in ciks.items():
+        sec_df = sec.fetch_recent_filings(cik)
+        if not sec_df.empty:
+            print(f"Analyzing {len(sec_df)} SEC filings for {symbol}...")
+            # SEC content is not downloaded here, so we score the form type/metadata or need to fetch full text
+            # For now, let's just store the record with 0 sentiment or fetch text if possible.
+            # A real implementation would scrape the HTML from 'url'.
+            sec_df["sentiment_score"] = 0.0 
+            sec_df["source_id"] = sec_df["id"]
+            sec_df["symbol"] = symbol
+            sec_df["content"] = sec_df["form"] # Placeholder
+            insert_sentiment_data(sec_df)
+
+    print("Sentiment ETL complete.")
+
+
 if __name__ == "__main__":
-    fetch_and_store_klines()
+    # fetch_and_store_klines()
     
     # For now, just snapshot BTCUSDT once
     #snapshot_order_book(symbol="BTCUSDT", limit=80)
-    snapshot_order_book_loop(symbol="BTCUSDT", limit=80, interval_seconds=5, cycles=20)
+    # snapshot_order_book_loop(symbol="BTCUSDT", limit=80, interval_seconds=5, cycles=20)
     # Example: run realtime ETL for BTC and ETH on 1-minute candles
-    run_realtime_klines_etl(symbols=["BTCUSDT", "ETHUSDT"], interval="1m", limit=500, sleep_seconds=60)
+    # run_realtime_klines_etl(symbols=["BTCUSDT", "ETHUSDT"], interval="1m", limit=500, sleep_seconds=60)
+    
+    run_sentiment_etl()

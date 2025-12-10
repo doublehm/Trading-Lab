@@ -28,3 +28,6 @@ Thumbs.db
 # Streamlit
 .streamlit/
 
+# Google Cloud SDK
+google-cloud-cli-linux-x86_64.tar.gz
+google-cloud-sdk/
